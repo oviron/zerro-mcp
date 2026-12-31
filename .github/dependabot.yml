@@ -15,3 +15,7 @@ updates:
     groups:
       npm:
         patterns: ['*']
+    ignore:
+      # Vitest 5 needs Node 22, the package still supports Node 20.
+      - dependency-name: vitest
+        update-types: ['version-update:semver-major']
