@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format is based on
 ### Changed
 
 - Updated npm and GitHub Actions dependencies.
+- The documented Claude Code setup keeps the token out of the shell history.
 
 ### Fixed
 
@@ -33,7 +34,7 @@ All notable changes to this project are documented here. The format is based on
 
 - A malformed or partial ZenMoney answer is treated as an unknown outcome instead of a sync, so
   it can no longer confirm a write that was undone.
-- A 4xx stays a refusal even when its body is cut off.
+- A 4xx answer other than HTTP 408 stays a refusal even when its body is cut off.
 - Writes are refused when Zerro's stored exchange rates are damaged.
 - Envelopes named like object properties (`constructor`) are found.
 - `get_envelopes` shows a named envelope even when Zerro would hide it.

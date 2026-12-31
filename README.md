@@ -58,32 +58,45 @@ from its tests, shortened.
 
 | | By default | With `ZERRO_MCP_WRITE=1` |
 |---|---|---|
-| Accounts, transactions, categories | reads | reads |
+| Transactions, categories | reads | reads |
+| Accounts | reads | reads; **may create** Zerro's own data account |
 | Envelopes, goals, month totals | reads | reads |
 | Envelope assignments ("Assigned") | reads | **changes** |
 | Goals, envelope settings, transactions | never changes | never changes |
 
-- Without `ZERRO_MCP_WRITE=1` the write tools do not exist for the client.
+- Writing is on when `ZERRO_MCP_WRITE` is `1`, `true` or `yes`. Unset or with any other value,
+  the write tools do not exist for the client.
+- Zerro stores its budget in a service account inside ZenMoney (see
+  [How it works](#how-it-works)). If yours does not have one yet, the first write creates it, as
+  Zerro does. The server never changes your other accounts.
 - The ZenMoney token itself is not limited to the budget: it is the one Zerro uses, and it
   opens the whole ZenMoney account. Treat it like a password.
-- ZenMoney data stays in memory. The server talks only to the ZenMoney API; what the tools
-  return goes to your MCP client and its model.
+- Reading keeps ZenMoney data in memory only. Each write also saves a journal to disk with the
+  replaced and the sent rows, including budget amounts, in `ZERRO_MCP_STATE_DIR/journal`.
+- The server talks only to the ZenMoney API; what the tools return goes to your MCP client and
+  its model.
 
 ## Install
 
 1. Sign in at [zerro.app](https://zerro.app) and copy your token from
    <https://zerro.app/token>.
-2. Add the server to your client. Replace `your-token` with the token.
+2. Add the server to your client. The client keeps the token as plain text in its config, so do
+   not put it into a project file that may be committed.
 
-**Claude Code**
+**Claude Code** (bash or zsh; paste the token after the first command, it is not shown and does
+not get into the shell history)
 
 ```bash
-claude mcp add --scope user --env ZENMONEY_TOKEN=your-token --transport stdio zerro -- \
+read -rs ZENMONEY_TOKEN
+```
+
+```bash
+claude mcp add --scope user --env ZENMONEY_TOKEN="$ZENMONEY_TOKEN" --transport stdio zerro -- \
   npx -y --allow-remote=root --package=https://github.com/oviron/zerro-mcp/releases/download/v0.1.2/zerro-mcp-0.1.2.tgz zerro-mcp
 ```
 
 **Claude Desktop** (Settings → Developer → Edit Config, `claude_desktop_config.json`) and
-**Cursor** (`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project)
+**Cursor** (`~/.cursor/mcp.json`); replace `your-token` with the token
 
 ```json
 {
@@ -102,7 +115,7 @@ claude mcp add --scope user --env ZENMONEY_TOKEN=your-token --transport stdio ze
 }
 ```
 
-**Codex** (`~/.codex/config.toml`)
+**Codex** (`~/.codex/config.toml`); replace `your-token` with the token
 
 ```toml
 [mcp_servers.zerro]
@@ -151,7 +164,7 @@ Reading:
 | `get_goals` | Goals in effect for a month, what each envelope still needs, progress |
 | `sync_data` | Pull from ZenMoney now |
 
-Writing, only with `ZERRO_MCP_WRITE=1`:
+Writing, only when `ZERRO_MCP_WRITE` turns it on:
 
 | Tool | What it does |
 |---|---|
@@ -168,7 +181,7 @@ has.
 | Variable | Default | Meaning |
 |---|---|---|
 | `ZENMONEY_TOKEN` | none, required | ZenMoney API token |
-| `ZERRO_MCP_WRITE` | off | `1` adds the write tools |
+| `ZERRO_MCP_WRITE` | off | `1`, `true` or `yes` adds the write tools |
 | `ZERRO_DISPLAY_CURRENCY` | your ZenMoney currency | Currency for month totals (Zerro keeps its own choice in the browser) |
 | `ZERRO_SYNC_TTL` | `30` | Tools pull first when data is older than this many seconds |
 | `ZENMONEY_API_URL` | `https://api.zenmoney.ru` | or `https://api.zenmoney.app` |
@@ -216,8 +229,10 @@ pulls and reports what it sees.
 
 - While a write runs, nobody should edit the budget in Zerro, and an open Zerro tab must not
   hold unsent changes. The server cannot see edits that a tab has not sent yet.
-- Enable writing on one machine only. Processes on that machine take turns through a lock
-  file; nothing coordinates two machines.
+- Enable writing on one machine only, and give every process there the same
+  `ZERRO_MCP_STATE_DIR` (the default is fine; otherwise use an absolute path). The write lock is a
+  file in that folder: while one process writes, a write from another fails with an error.
+  Nothing coordinates two machines or two different folders.
 - This is not ZenMoney's native category budget, the one ZenMoney's own apps show. The
   exception is an account where Zerro is set to use ZenMoney budgets: there the write tools
   change those, as Zerro does.
